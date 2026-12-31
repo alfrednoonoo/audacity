@@ -45,10 +45,12 @@ private:
     void settingsFromView();
     void checkSettingChangesFromUiWhileIdle();
     void checkSettingChangesFromUi(bool forceCommitting);
+    void updateLivePreview();
 
     std::shared_ptr<VST3Instance> m_auVst3Instance;
     std::shared_ptr<EffectSettingsAccess> m_settingsAccess;
     QTimer m_settingUpdateTimer;
+    uint64_t m_livePreviewSettingsCounter = 0;
 };
 
 class VstViewModelFactory : public EffectViewModelFactory<VstViewModel>

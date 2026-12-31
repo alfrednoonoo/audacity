@@ -75,6 +75,13 @@ public:
 
     std::shared_ptr<EffectInstance> PeekInstance() const { return mwInstance.lock(); }
 
+    //! Use an existing instance instead of making one, so that e.g. an already open view of it shows the processing
+    /*!
+     @pre the state is not yet initialized for playback, and the instance is not used for other processing
+     @pre `!pInstance->UsesMessages()`
+     */
+    void SetInstance(const std::shared_ptr<EffectInstance>& pInstance);
+
     //! Get locations that a GUI can connect meters to
     const EffectOutputs* GetOutputs() const { return mMovedOutputs.get(); }
 

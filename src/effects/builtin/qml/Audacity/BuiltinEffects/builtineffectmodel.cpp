@@ -38,7 +38,7 @@ void BuiltinEffectModel::doStartPreview()
     if (const EffectSettingsAccessPtr access = this->settingsAccess()) {
         if (executionScenario()->supportsLivePreview(m_instanceId)) {
             m_livePreviewSettingsCounter = access->modificationCounter();
-            if (executionScenario()->startLivePreview(m_instanceId, access->Get())) {
+            if (executionScenario()->startLivePreview(m_instanceId, access->Get(), false /*useViewInstance*/)) {
                 m_livePreviewTimer.start();
             }
             return;

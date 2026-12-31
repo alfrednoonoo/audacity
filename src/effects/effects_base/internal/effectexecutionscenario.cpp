@@ -1064,7 +1064,8 @@ bool EffectExecutionScenario::supportsLivePreview(const EffectInstanceId& effect
     return meta.type == EffectType::Processor && meta.isRealtimeCapable;
 }
 
-muse::Ret EffectExecutionScenario::startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings)
+muse::Ret EffectExecutionScenario::startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings,
+                                                    bool useViewInstance)
 {
     const EffectId effectId = effectInstancesRegister()->effectIdByInstanceId(effectInstanceId);
     const ::EffectBase* effect = effectsProvider()->effect(effectId);
@@ -1088,7 +1089,10 @@ muse::Ret EffectExecutionScenario::startLivePreview(const EffectInstanceId& effe
         return muse::make_ret(muse::Ret::Code::InternalError);
     }
 
-    std::optional<LivePreview> live = makeLivePreview(*effect->mTracks, effectId, settings, t0, t1);
+    const std::shared_ptr<EffectInstance> viewInstance = useViewInstance
+                                                         ? effectInstancesRegister()->instanceById(effectInstanceId)
+                                                         : nullptr;
+    std::optional<LivePreview> live = makeLivePreview(*effect->mTracks, effectId, settings, t0, t1, viewInstance);
     if (!live) {
         return muse::make_ret(muse::Ret::Code::InternalError);
     }

@@ -4,6 +4,7 @@
 #include "livepreview.h"
 
 #include "au3-components/EffectInterface.h"
+#include "au3-effects/EffectPlugin.h"
 #include "au3-realtime-effects/RealtimeEffectList.h"
 #include "au3-realtime-effects/RealtimeEffectState.h"
 #include "au3-track/Track.h"
@@ -25,7 +26,7 @@ void LivePreview::modifySettings(const std::function<void(EffectSettings&)>& mod
 }
 
 std::optional<LivePreview> makeLivePreview(::TrackList& source, const EffectId& effectId, const EffectSettings& settings, double t0,
-                                           double t1)
+                                           double t1, const std::shared_ptr<EffectInstance>& viewInstance)
 {
     LivePreview preview;
     preview.tracks = ::TrackList::Create(source.GetOwner());
@@ -47,6 +48,9 @@ std::optional<LivePreview> makeLivePreview(::TrackList& source, const EffectId& 
         const RealtimeEffectStatePtr state = RealtimeEffectState::make_shared(au3::wxFromString(effectId));
         if (!effects.AddState(state)) {
             return std::nullopt;
+        }
+        if (viewInstance && preview.states.empty()) {
+            state->SetInstance(viewInstance);
         }
         // Once applied, the effect is part of the audio, hence comes before the realtime effects of the track.
         effects.MoveEffect(effects.GetStatesCount() - 1, 0);

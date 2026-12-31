@@ -478,6 +478,13 @@ RealtimeEffectState::EnsureInstance(double sampleRate, size_t audioThreadBufferS
     return pInstance;
 }
 
+void RealtimeEffectState::SetInstance(const std::shared_ptr<EffectInstance>& pInstance)
+{
+    assert(!mInitialized);
+    assert(pInstance && !pInstance->UsesMessages());
+    mwInstance = pInstance;
+}
+
 std::shared_ptr<EffectInstance> RealtimeEffectState::GetInstance()
 {
     //! If there was already an instance, recycle it; else make one here

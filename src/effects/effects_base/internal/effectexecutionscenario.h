@@ -68,7 +68,7 @@ public:
     void stopPreview() override;
 
     bool supportsLivePreview(const EffectInstanceId& effectInstanceId) const override;
-    muse::Ret startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings) override;
+    muse::Ret startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings, bool useViewInstance) override;
     bool isLivePreviewing() const override;
     void modifyLivePreviewSettings(const std::function<void(EffectSettings&)>& modify) override;
 

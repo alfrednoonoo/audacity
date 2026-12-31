@@ -3,6 +3,8 @@
 */
 #include "vstviewmodel.h"
 
+#include <chrono>
+
 #include "au3-components/EffectInterface.h"
 #include "au3-vst3/VST3Instance.h"
 #include "au3-vst3/VST3Wrapper.h"
@@ -12,6 +14,10 @@
 #include "log.h"
 
 using namespace au::effects;
+
+// When playback is idle, no need for setting updates to be low-latency. Every 100ms is plenty.
+static constexpr std::chrono::milliseconds IDLE_UPDATE_INTERVAL { 100 };
+static constexpr std::chrono::milliseconds LIVE_PREVIEW_UPDATE_INTERVAL { 30 };
 
 VstViewModel::VstViewModel(QObject* parent, int instanceId)
     : AbstractEffectViewModel(parent, instanceId)
@@ -74,16 +80,20 @@ void VstViewModel::doInit()
 
     QObject::connect(&m_settingUpdateTimer, &QTimer::timeout, this, &VstViewModel::checkSettingChangesFromUiWhileIdle);
 
-    // When playback is idle (see VstViewModel::event), no need for setting updates to be low-latency. Every 100ms is plenty.
-    m_settingUpdateTimer.start(std::chrono::milliseconds { 100 });
+    m_settingUpdateTimer.start(IDLE_UPDATE_INTERVAL);
 }
 
 void VstViewModel::checkSettingChangesFromUiWhileIdle()
 {
     if (m_auVst3Instance->GetWrapper().IsActive()) {
-        // While playback is active, setting updates are taken care of by AU3 backend.
+        // While playback is active, setting updates are taken care of by AU3 backend...
+        if (isLivePreviewing()) {
+            // ... except for the live preview, which doesn't share the settings of this view.
+            updateLivePreview();
+        }
         return;
     }
+    m_settingUpdateTimer.setInterval(IDLE_UPDATE_INTERVAL);
     checkSettingChangesFromUi(false);
 }
 
@@ -94,12 +104,6 @@ void VstViewModel::checkSettingChangesFromUi(bool forceCommitting)
     {
         auto& wrapper = m_auVst3Instance->GetWrapper();
         wrapper.FlushParameters(settings, &hasChanges);
-        if (hasChanges) {
-            // Must be done now: `StoreSettings` clears the parameter changes.
-            executionScenario()->modifyLivePreviewSettings([&settings](EffectSettings& previewSettings) {
-                VST3Wrapper::AddParameterChanges(settings, previewSettings);
-            });
-        }
         if (hasChanges || forceCommitting) {
             wrapper.StoreSettings(settings);
         }
@@ -109,6 +113,20 @@ void VstViewModel::checkSettingChangesFromUi(bool forceCommitting)
     if (hasChanges || forceCommitting) {
         m_settingsAccess->Flush();
     }
+}
+
+void VstViewModel::updateLivePreview()
+{
+    if (m_settingsAccess->modificationCounter() == m_livePreviewSettingsCounter) {
+        return;
+    }
+    m_livePreviewSettingsCounter = m_settingsAccess->modificationCounter();
+
+    // The component handler accumulates the parameter changes in our settings as long as the instance is active.
+    const EffectSettings& settings = m_settingsAccess->Get();
+    executionScenario()->modifyLivePreviewSettings([&settings](EffectSettings& previewSettings) {
+        VST3Wrapper::AddParameterChanges(settings, previewSettings);
+    });
 }
 
 void VstViewModel::settingsToView()
@@ -133,6 +151,8 @@ void VstViewModel::settingsFromView()
 
     VST3Wrapper& w = m_auVst3Instance->GetWrapper();
     m_settingsAccess->ModifySettings([&w](EffectSettings& settings) {
+        // `StoreSettings` discards the parameter changes that the processor hasn't received yet, e.g. the last ones of a live preview.
+        w.FlushParameters(settings);
         w.StoreSettings(settings);
         return nullptr;
     });
@@ -147,9 +167,11 @@ void VstViewModel::doStartPreview()
     settingsFromView();
 
     if (executionScenario()->supportsLivePreview(instanceId())) {
-        // The preview has its own plugin instances: the one of this view stays idle, and
-        // `checkSettingChangesFromUiWhileIdle` continues to collect the changes made by the user.
-        executionScenario()->startLivePreview(instanceId(), m_settingsAccess->Get());
+        // Plugins may display the audio they process, so the instance of this view must be the one that is heard.
+        m_livePreviewSettingsCounter = m_settingsAccess->modificationCounter();
+        if (executionScenario()->startLivePreview(instanceId(), m_settingsAccess->Get(), true /*useViewInstance*/)) {
+            m_settingUpdateTimer.setInterval(LIVE_PREVIEW_UPDATE_INTERVAL);
+        }
         return;
     }
 
@@ -166,5 +188,9 @@ bool VstViewModel::isLivePreviewing() const
 
 void VstViewModel::doStopPreview()
 {
+    const bool wasLive = isLivePreviewing();
     executionScenario()->stopPreview();
+    if (wasLive) {
+        checkSettingChangesFromUi(true);
+    }
 }

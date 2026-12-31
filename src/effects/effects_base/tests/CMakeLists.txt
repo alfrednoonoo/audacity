@@ -17,6 +17,7 @@ set(MODULE_TEST_SRC
 
 set(MODULE_TEST_LINK
     au3wrap
+    au3-effects
     au3-project
     au3-realtime-effects
     au3-track

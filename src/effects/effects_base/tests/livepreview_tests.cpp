@@ -8,6 +8,7 @@
 #include "project/tests/mocks/dummyeffectinstancefactory.h"
 
 #include "au3-components/EffectInterface.h"
+#include "au3-effects/EffectPlugin.h"
 #include "au3-project/Project.h"
 #include "au3-realtime-effects/RealtimeEffectList.h"
 #include "au3-realtime-effects/RealtimeEffectState.h"
@@ -15,6 +16,19 @@
 #include "au3-wave-track/WaveTrack.h"
 
 namespace au::effects {
+namespace {
+class DummyInstance : public EffectInstanceEx, public EffectInstanceWithBlockSize
+{
+public:
+    unsigned GetAudioInCount() const override { return 1; }
+    unsigned GetAudioOutCount() const override { return 1; }
+    bool ProcessInitialize(::EffectSettings&, double, ChannelNames) override { return true; }
+    bool ProcessFinalize() noexcept override { return true; }
+    size_t ProcessBlock(::EffectSettings&, const float* const*, float* const*, size_t blockLen) override { return blockLen; }
+    bool Process(::EffectSettings&) override { return true; }
+};
+}
+
 class Effects_LivePreviewTests : public ::testing::Test
 {
 protected:
@@ -110,6 +124,19 @@ TEST_F(Effects_LivePreviewTests, BypassedEffectsOfTrackStaySilent)
 
     EXPECT_FALSE(RealtimeEffectList::Get(*track).IsActive());
     EXPECT_EQ(RealtimeEffectList::Get(*track).GetStatesCount(), 1u);
+}
+
+TEST_F(Effects_LivePreviewTests, InstanceOfViewProcessesFirstTrackOnly)
+{
+    addTrack(true);
+    addTrack(true);
+
+    const auto instance = std::make_shared<DummyInstance>();
+    const auto preview = makeLivePreview(trackList(), u"au-test:previewed", {}, 0.0, 1.0, instance);
+    ASSERT_TRUE(preview);
+    ASSERT_EQ(preview->states.size(), 2u);
+    EXPECT_EQ(preview->states[0]->PeekInstance(), instance);
+    EXPECT_EQ(preview->states[1]->PeekInstance(), nullptr);
 }
 
 TEST_F(Effects_LivePreviewTests, SettingsReachTheEffectOfEachTrack)
