@@ -1013,44 +1013,101 @@ muse::Ret EffectExecutionScenario::doPreviewEffect(const EffectId& effectId, Eff
     //! ============================================================================
     //! NOTE Step 4 - play new processed tracks
     //! ============================================================================
-    {
-        playback::PlayTracksOptions opt;
-        opt.selectedOnly = true;
-        opt.isDefaultPolicy = false;
+    const bool loopWasActive = player->isLoopRegionActive();
+    return playPreview({ effectId, originCtx, newCtx.tracks, loopWasActive }, effect.mT0, newCtx.t1);
+}
 
-        // Setting looping to `false` ensures that the loop region won't interfere with preview.
-        // Also, looping is of course not effective during preview. Having it visually disabled
-        // makes it clear to the user.
-        const auto loopWasActive = player->isLoopRegionActive();
-        player->setLoopRegionActive(false);
-        player->setPlaybackRegion({ effect.mT0, newCtx.t1 });
-        // The playhead may be left anywhere by a previous (stopped) preview. Move it to the start now, otherwise
-        // the position jump after the stream has started may make the playback controller stop playback right away.
-        player->seek(effect.mT0, false);
+muse::Ret EffectExecutionScenario::playPreview(EffectPreviewState state, double t0, double t1)
+{
+    const auto player = playback()->player();
 
-        m_effectPreviewState.emplace(effectId, originCtx, newCtx.tracks, loopWasActive);
+    playback::PlayTracksOptions opt;
+    opt.selectedOnly = true;
+    opt.isDefaultPolicy = false;
 
-        // Listen for playback stop to clean up preview state when audio finishes
-        // before user manually stops it.
-        player->playbackStatusChanged().onReceive(this, [this](playback::PlaybackStatus status) {
-            if (status == playback::PlaybackStatus::Stopped) {
-                // Wait for other observers of this signal to be finished, in particular the audio engine,
-                // which should stop playback synchronously. Only then we may delete the preview tracks.
-                async::Async::call(this, [this] {
-                    stopPreview();
-                });
-            }
-        });
+    // Setting looping to `false` ensures that the loop region won't interfere with preview.
+    // Also, looping is of course not effective during preview. Having it visually disabled
+    // makes it clear to the user.
+    player->setLoopRegionActive(false);
+    player->setPlaybackRegion({ t0, t1 });
+    // The playhead may be left anywhere by a previous (stopped) preview. Move it to the start now, otherwise
+    // the position jump after the stream has started may make the playback controller stop playback right away.
+    player->seek(t0, false);
 
-        muse::Ret ret = player->playTracks(*newCtx.tracks, effect.mT0, newCtx.t1, opt);
-        if (!ret) {
-            player->playbackStatusChanged().disconnect(this);
-            m_effectPreviewState.reset();
-            return ret;
+    m_effectPreviewState.emplace(std::move(state));
+
+    // Listen for playback stop to clean up preview state when audio finishes
+    // before user manually stops it.
+    player->playbackStatusChanged().onReceive(this, [this](playback::PlaybackStatus status) {
+        if (status == playback::PlaybackStatus::Stopped) {
+            // Wait for other observers of this signal to be finished, in particular the audio engine,
+            // which should stop playback synchronously. Only then we may delete the preview tracks.
+            async::Async::call(this, [this] {
+                stopPreview();
+            });
         }
+    });
+
+    muse::Ret ret = player->playTracks(*m_effectPreviewState->previewTracks, t0, t1, opt);
+    if (!ret) {
+        player->playbackStatusChanged().disconnect(this);
+        m_effectPreviewState.reset();
+        return ret;
     }
 
     return muse::make_ok();
+}
+
+bool EffectExecutionScenario::supportsLivePreview(const EffectInstanceId& effectInstanceId) const
+{
+    const EffectMeta meta = effectsProvider()->meta(effectInstancesRegister()->effectIdByInstanceId(effectInstanceId));
+    return meta.type == EffectType::Processor && meta.isRealtimeCapable;
+}
+
+muse::Ret EffectExecutionScenario::startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings)
+{
+    const EffectId effectId = effectInstancesRegister()->effectIdByInstanceId(effectInstanceId);
+    const ::EffectBase* effect = effectsProvider()->effect(effectId);
+    if (!effect || !effect->mTracks) {
+        return muse::make_ret(muse::Ret::Code::InternalError);
+    }
+
+    // See doPreviewEffect
+    stopPreview();
+
+    const auto player = playback()->player();
+    if (player->isBusy()) {
+        LOGW() << "can't play, maybe audio is busy";
+        return muse::make_ret(muse::Ret::Code::InternalError);
+    }
+
+    // Nothing is rendered in advance, so there is no need to limit the duration.
+    const double t0 = effect->mT0;
+    const double t1 = effect->mT1;
+    if (muse::RealIsEqualOrLess(t1, t0)) {
+        return muse::make_ret(muse::Ret::Code::InternalError);
+    }
+
+    std::optional<LivePreview> live = makeLivePreview(*effect->mTracks, effectId, settings, t0, t1);
+    if (!live) {
+        return muse::make_ret(muse::Ret::Code::InternalError);
+    }
+
+    const EffectContext originCtx = { effect->mT1, effect->mTracks, effect->mProgress, effect->mIsPreview };
+    const std::shared_ptr<::TrackList> tracks = live->tracks;
+    return playPreview({ effectId, originCtx, tracks, player->isLoopRegionActive(), std::move(live) }, t0, t1);
+}
+
+bool EffectExecutionScenario::isLivePreviewing() const
+{
+    return m_effectPreviewState && m_effectPreviewState->live;
+}
+
+void EffectExecutionScenario::modifyLivePreviewSettings(const std::function<void(EffectSettings&)>& modify)
+{
+    if (isLivePreviewing()) {
+        m_effectPreviewState->live->modifySettings(modify);
+    }
 }
 
 void EffectExecutionScenario::stopPreview()

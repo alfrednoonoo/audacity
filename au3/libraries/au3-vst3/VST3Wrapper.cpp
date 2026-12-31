@@ -1179,6 +1179,14 @@ void VST3Wrapper::SaveUserPreset(const EffectDefinitionInterface& effect, const 
     }
 }
 
+void VST3Wrapper::AddParameterChanges(const EffectSettings& src, EffectSettings& dst)
+{
+    auto& to = GetSettings(dst).parameterChanges;
+    for (const auto& [id, value] : GetSettings(src).parameterChanges) {
+        to[id] = value;
+    }
+}
+
 void VST3Wrapper::CopySettingsContents(const EffectSettings& src, EffectSettings& dst)
 {
     auto& from = GetSettings(*const_cast<EffectSettings*>(&src));

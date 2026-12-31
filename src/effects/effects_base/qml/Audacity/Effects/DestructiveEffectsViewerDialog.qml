@@ -55,6 +55,12 @@ EffectStyledDialogView {
         property bool isPreviewAllowed: !root.batchProcessing && (!viewer || viewer.isPreviewAllowed !== false)
         property bool shouldRollbackOnClose: true
 
+        property bool isPreviewing: Boolean(viewer && viewer.isPreviewing)
+        // Not all viewers support live preview
+        property bool isLivePreviewing: isPreviewing && Boolean(viewer.isLivePreviewing)
+        // Changes made during a preview that was rendered in advance wouldn't be heard
+        property bool areControlsLocked: isPreviewing && !isLivePreviewing
+
         function closeWindow(accept) {
             if (prv.viewer) {
                 prv.viewer.stopPreview()
@@ -229,7 +235,7 @@ EffectStyledDialogView {
                         navigationPanel: root.navigationPanel
                         navigationOrder: 0
 
-                        enabled: !(prv.viewer && prv.viewer.isPreviewing)
+                        enabled: !prv.areControlsLocked && !(prv.isLivePreviewing && viewerModel.effectFamily !== EffectFamily.Builtin)
                         parentWindow: root.window
                         instanceId: root.instanceId
                     }
@@ -390,7 +396,7 @@ EffectStyledDialogView {
         width: viewerLoader.width
         height: viewerLoader.height
 
-        visible: prv.viewer && prv.viewer.isPreviewing
+        visible: prv.areControlsLocked
         effectFamily: root.effectFamily
     }
 }

@@ -138,6 +138,9 @@ public:
 
     static void CopySettingsContents(const EffectSettings& src, EffectSettings& dst);
 
+    //! Adds the not yet processed parameter changes of `src` to those of `dst`. Allocates, so not for the audio thread.
+    static void AddParameterChanges(const EffectSettings& src, EffectSettings& dst);
+
     std::function<void(Steinberg::Vst::ParamID)> ParamChangedHandler;
 
 private:

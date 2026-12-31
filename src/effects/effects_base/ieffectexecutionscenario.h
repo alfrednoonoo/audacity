@@ -3,6 +3,7 @@
 */
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "framework/global/types/ret.h"
@@ -31,5 +32,13 @@ public:
 
     virtual muse::Ret previewEffect(const EffectInstanceId& effectInstanceId, EffectSettings& settings) = 0;
     virtual void stopPreview() = 0;
+
+    //! A live preview runs the effect in realtime, so that changes of the settings are heard while it is playing.
+    //! It is stopped with `stopPreview`, too.
+    virtual bool supportsLivePreview(const EffectInstanceId& effectInstanceId) const = 0;
+    virtual muse::Ret startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings) = 0;
+    virtual bool isLivePreviewing() const = 0;
+    //! Does nothing if there is no live preview
+    virtual void modifyLivePreviewSettings(const std::function<void(EffectSettings&)>& modify) = 0;
 };
 }

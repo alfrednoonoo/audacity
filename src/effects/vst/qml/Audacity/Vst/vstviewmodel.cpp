@@ -94,6 +94,12 @@ void VstViewModel::checkSettingChangesFromUi(bool forceCommitting)
     {
         auto& wrapper = m_auVst3Instance->GetWrapper();
         wrapper.FlushParameters(settings, &hasChanges);
+        if (hasChanges) {
+            // Must be done now: `StoreSettings` clears the parameter changes.
+            executionScenario()->modifyLivePreviewSettings([&settings](EffectSettings& previewSettings) {
+                VST3Wrapper::AddParameterChanges(settings, previewSettings);
+            });
+        }
         if (hasChanges || forceCommitting) {
             wrapper.StoreSettings(settings);
         }
@@ -140,10 +146,22 @@ void VstViewModel::doStartPreview()
 
     settingsFromView();
 
+    if (executionScenario()->supportsLivePreview(instanceId())) {
+        // The preview has its own plugin instances: the one of this view stays idle, and
+        // `checkSettingChangesFromUiWhileIdle` continues to collect the changes made by the user.
+        executionScenario()->startLivePreview(instanceId(), m_settingsAccess->Get());
+        return;
+    }
+
     m_settingsAccess->ModifySettings([this](EffectSettings& settings) {
         executionScenario()->previewEffect(instanceId(), settings);
         return nullptr;
     });
+}
+
+bool VstViewModel::isLivePreviewing() const
+{
+    return executionScenario()->isLivePreviewing();
 }
 
 void VstViewModel::doStopPreview()

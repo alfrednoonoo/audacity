@@ -18,6 +18,8 @@ class AbstractEffectViewModel : public QObject, public muse::async::Asyncable, p
     Q_OBJECT
     Q_PROPERTY(EffectInstanceId instanceId READ instanceId CONSTANT FINAL)
     Q_PROPERTY(bool isPreviewing READ isPreviewing NOTIFY isPreviewingChanged FINAL)
+    //! Whether the settings may be changed during the current preview
+    Q_PROPERTY(bool isLivePreviewing READ isLivePreviewing NOTIFY isPreviewingChanged FINAL)
 
 protected:
     muse::ContextInject<au::playback::IPlayback> playback{ this };
@@ -32,6 +34,7 @@ public:
 
     EffectInstanceId instanceId() const;
     bool isPreviewing() const;
+    virtual bool isLivePreviewing() const { return false; }
 
 signals:
     void isPreviewingChanged();

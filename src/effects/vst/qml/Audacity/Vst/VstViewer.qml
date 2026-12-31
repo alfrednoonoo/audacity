@@ -41,6 +41,7 @@ Rectangle {
     // out
     property alias title: view.title
     property bool isPreviewing: viewModel.isPreviewing
+    property bool isLivePreviewing: viewModel.isLivePreviewing
 
     color: ui.theme.backgroundPrimaryColor
 

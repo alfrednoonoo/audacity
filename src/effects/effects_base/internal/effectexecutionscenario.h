@@ -24,6 +24,7 @@
 #include <optional>
 
 #include "../ieffectexecutionscenario.h"
+#include "livepreview.h"
 
 class Effect;
 class EffectBase;
@@ -66,6 +67,11 @@ public:
     muse::Ret previewEffect(const EffectInstanceId& effectInstanceId, EffectSettings& settings) override;
     void stopPreview() override;
 
+    bool supportsLivePreview(const EffectInstanceId& effectInstanceId) const override;
+    muse::Ret startLivePreview(const EffectInstanceId& effectInstanceId, const EffectSettings& settings) override;
+    bool isLivePreviewing() const override;
+    void modifyLivePreviewSettings(const std::function<void(EffectSettings&)>& modify) override;
+
 private:
     muse::Ret doPreviewEffect(const EffectId& effectId, EffectSettings& settings);
 
@@ -99,13 +105,18 @@ private:
 
     struct EffectPreviewState {
         EffectPreviewState(const EffectId& effectId, const EffectContext& originContext,
-                           const std::shared_ptr<::TrackList>& previewTracks, bool loopWasActive)
-            : effectId(effectId), originContext(originContext), previewTracks(previewTracks), loopWasActive(loopWasActive) {}
+                           const std::shared_ptr<::TrackList>& previewTracks, bool loopWasActive,
+                           std::optional<LivePreview> live = std::nullopt)
+            : effectId(effectId), originContext(originContext), previewTracks(previewTracks), loopWasActive(loopWasActive),
+            live(std::move(live)) {}
         const EffectId effectId;
         const EffectContext originContext;
         const std::shared_ptr<::TrackList> previewTracks;
         const bool loopWasActive;
+        std::optional<LivePreview> live;
     };
+
+    muse::Ret playPreview(EffectPreviewState state, double t0, double t1);
 
     muse::async::Notification m_lastProcessorIsAvailableChanged;
     muse::async::Channel<EffectId> m_lastProcessorIdChanged;

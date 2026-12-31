@@ -15,6 +15,7 @@ Rectangle {
     property string title: builder.contentItem ? builder.contentItem.title : ""
     property bool isApplyAllowed: builder.contentItem ? builder.contentItem.isApplyAllowed : false
     property bool isPreviewing: builder.contentItem ? builder.contentItem.isPreviewing : false
+    property bool isLivePreviewing: builder.contentItem ? builder.contentItem.isLivePreviewing : false
     property bool usesPresets: builder.contentItem ? builder.contentItem.usesPresets : false
     property int numNavigationPanels: builder.contentItem ? builder.contentItem.numNavigationPanels : 3
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QObject>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include "au3-components/EffectInterface.h"
@@ -39,6 +40,8 @@ public:
 
     virtual bool usesPresets() const { return true; }
 
+    bool isLivePreviewing() const override;
+
 signals:
     void effectIdChanged();
 
@@ -50,5 +53,10 @@ private:
     void doInit() override;
     void doStartPreview() override;
     void doStopPreview() override;
+
+    void updateLivePreview();
+
+    QTimer m_livePreviewTimer;
+    uint64_t m_livePreviewSettingsCounter = 0;
 };
 }

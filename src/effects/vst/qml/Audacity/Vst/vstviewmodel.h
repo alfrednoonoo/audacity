@@ -33,6 +33,8 @@ public:
     VstViewModel(QObject* parent, int instanceId);
     ~VstViewModel() override;
 
+    bool isLivePreviewing() const override;
+
 private:
     void doInit() override;
     void doStartPreview() override;

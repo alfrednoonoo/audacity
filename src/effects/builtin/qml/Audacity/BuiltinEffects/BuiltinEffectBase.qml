@@ -11,6 +11,7 @@ Rectangle {
     required property BuiltinEffectModel builtinEffectModel
     property bool usesPresets: builtinEffectModel.usesPresets
     property bool isPreviewing: builtinEffectModel.isPreviewing
+    property bool isLivePreviewing: builtinEffectModel.isLivePreviewing
     property bool usedDestructively: true
     required property int numNavigationPanels
 
