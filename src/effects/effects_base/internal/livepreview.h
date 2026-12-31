@@ -25,6 +25,6 @@ struct LivePreview {
 
 //! @param viewInstance if given, processes the first track, so that its view shows what is being played (e.g. a spectrum)
 //! @return nullopt if there is nothing to preview, or if the effect could not be loaded
-std::optional<LivePreview> makeLivePreview(::TrackList& source, const EffectId& effectId, const EffectSettings& settings, double t0, double t1,
-                                           const std::shared_ptr<EffectInstance>& viewInstance = nullptr);
+std::optional<LivePreview> makeLivePreview(::TrackList& source, const EffectId& effectId, const EffectSettings& settings, double t0,
+                                           double t1, const std::shared_ptr<EffectInstance>& viewInstance = nullptr);
 }
